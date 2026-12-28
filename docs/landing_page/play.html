@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play — LEGENDA SEPAK BOLA 2027 | hiboo</title>
+  <style>
+    :root {
+      --bg: #060d1a;
+      --navy: #0e1a2e;
+      --card: #152640;
+      --border: #274166;
+      --gold: #f6c344;
+      --emerald: #10d876;
+      --cyan: #38bdf8;
+      --red: #ff4757;
+      --amber: #ff9f1a;
+      --purple: #a855f7;
+      --text: #f4f7fc;
+      --muted: #9bb0ce;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
+    canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+    .hud-top {
+      position: fixed; top: 8px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10;
+    }
+    .score-pill {
+      display: flex; align-items: center; gap: 8px; padding: 5px 10px;
+      background: rgba(6,13,26,0.88); border: 1px solid var(--border); border-radius: 10px;
+      font-weight: 800; font-size: 13px; pointer-events: auto;
+    }
+    .score-box { background: var(--card); color: var(--gold); padding: 2px 9px; border-radius: 6px; font-size: 17px; }
+    .clock-box { background: rgba(16,216,118,0.2); color: var(--emerald); padding: 2px 7px; border-radius: 6px; font-size: 13px; }
+    .top-actions { display: flex; gap: 6px; pointer-events: auto; }
+    .icon-btn {
+      background: rgba(6,13,26,0.84); border: 1px solid var(--border); color: var(--gold);
+      padding: 8px 11px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; text-decoration: none;
+    }
+
+    .commentary {
+      position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
+      background: rgba(6,13,26,0.78); border: 1px solid var(--border); color: var(--text);
+      padding: 4px 12px; border-radius: 99px; font-size: 11px; font-weight: 600;
+      max-width: 82vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 10; pointer-events: none;
+    }
+
+    .banner {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 15;
+    }
+    .banner.show { display: flex; }
+    .banner-inner {
+      background: rgba(6,13,26,0.92); border: 2px solid var(--gold); border-radius: 16px;
+      padding: 12px 34px; text-align: center;
+    }
+    .banner-title { font-size: 40px; font-weight: 900; color: var(--gold); letter-spacing: 2px; line-height: 1.05; }
+    .banner-sub { font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px; }
+
+    /* Touch Controls */
+    .joystick {
+      position: fixed; bottom: 16px; left: 16px; width: 126px; height: 126px;
+      border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+      z-index: 12; touch-action: none;
+    }
+    .stick-knob {
+      position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+      border-radius: 50%; background: radial-gradient(circle, #ffd96a, #f6c344); border: 2px solid #fff;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4); pointer-events: none;
+    }
+    .actions {
+      position: fixed; bottom: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 12;
+    }
+    .act-row { display: flex; gap: 8px; align-items: flex-end; }
+    .act-btn {
+      width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.75);
+      color: #fff; font-weight: 900; font-size: 10px; display: flex; align-items: center; justify-content: center;
+      touch-action: none; transition: transform 0.08s; cursor: pointer;
+    }
+    .act-btn:active, .act-btn.active { transform: scale(0.88); }
+    .b-pass { width: 60px; height: 60px; background: rgba(16,216,118,0.82); font-size: 12px; }
+    .b-shoot { width: 68px; height: 68px; background: rgba(255,71,87,0.88); font-size: 12px; transform: translateY(-8px); }
+    .b-thru { background: rgba(56,189,248,0.78); }
+    .b-lob { background: rgba(255,159,26,0.78); }
+    .b-sprint { background: rgba(14,165,233,0.78); }
+    .b-tackle { background: rgba(168,85,247,0.78); }
+    .b-switch { background: rgba(51,65,85,0.86); }
+
+    /* Overlay Menus */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(6,13,26,0.88); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px;
+    }
+    .overlay.hidden { display: none; }
+    .modal {
+      width: min(560px, 100%); max-height: 92vh; overflow-y: auto;
+      background: var(--navy); border: 1.5px solid var(--gold); border-radius: 18px; padding: 20px; text-align: center;
+    }
+    .modal h1 { font-size: 32px; color: var(--gold); line-height: 1.1; }
+    .modal p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0 12px; }
+    .chip {
+      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+      color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--gold); color: var(--bg); border-color: var(--gold); }
+    .btn-big {
+      width: 100%; padding: 13px; border-radius: 12px; border: none; background: var(--gold); color: var(--bg);
+      font-weight: 900; font-size: 18px; cursor: pointer; margin-top: 8px; letter-spacing: 0.8px;
+    }
+    .btn-sec {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+      color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 6px;
+    }
+    .test-ad-strip {
+      margin-top: 12px; padding: 6px 10px; border-radius: 8px; font-size: 10px; color: var(--muted);
+      border: 1px dashed #ff9f1a; background: rgba(255,159,26,0.08);
+    }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; font-size: 12px; }
+    .stat-box { background: var(--card); border-radius: 8px; padding: 8px; }
+    .stat-val { color: var(--emerald); font-weight: 900; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Live Match HUD -->
+  <div class="hud-top">
+    <div class="score-pill">
+      <span style="color:#ff5e6c;">RJW</span>
+      <span class="score-box" id="scoreText">0 - 0</span>
+      <span style="color:#f8fafc;">SOL</span>
+      <span class="clock-box" id="clockText">0'</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnSound">🔊</button>
+      <button class="icon-btn" id="btnPause">⏸ Jeda</button>
+      <a class="icon-btn" href="./index.html">Portal</a>
+    </div>
+  </div>
+  <div class="commentary" id="commentary">Kick-off di Stadion Nusantara Raya!</div>
+
+  <div class="banner" id="eventBanner">
+    <div class="banner-inner">
+      <div class="banner-title" id="bannerTitle">GOOOOL!</div>
+      <div class="banner-sub" id="bannerSub"></div>
+    </div>
+  </div>
+
+  <!-- Left Analog Joystick -->
+  <div class="joystick" id="joystick">
+    <div class="stick-knob" id="stickKnob"></div>
+  </div>
+
+  <!-- Right 7 Action Buttons -->
+  <div class="actions">
+    <div class="act-row">
+      <button class="act-btn b-switch" id="btnSwitch">SWITCH</button>
+      <button class="act-btn b-lob" id="btnLob">LOB</button>
+      <button class="act-btn b-thru" id="btnThru">THRU</button>
+    </div>
+    <div class="act-row">
+      <button class="act-btn b-tackle" id="btnTackle">TACKLE</button>
+      <button class="act-btn b-sprint" id="btnSprint">SPRINT</button>
+      <button class="act-btn b-pass" id="btnPass">PASS</button>
+      <button class="act-btn b-shoot" id="btnShoot">SHOOT</button>
+    </div>
+  </div>
+
+  <!-- Start / Menu Overlay -->
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <img src="./assets/icon.jpg" alt="Logo" style="width:68px;height:68px;border-radius:16px;border:2px solid var(--gold);margin-bottom:8px;" />
+      <h1>LEGENDA SEPAK BOLA 2027</h1>
+      <p>Versi Web Gratis 11 vs 11 • © 2027 <strong>hiboo</strong></p>
+      <div style="font-size:12px;color:var(--emerald);font-weight:700;margin-bottom:6px;">
+        🪙 <span id="menuCoins">300</span> Koin • Laga: <span id="menuMatches">0</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Formasi:</div>
+      <div class="chips" id="formChips">
+        <button class="chip active" data-val="4-3-3">4-3-3</button>
+        <button class="chip" data-val="4-4-2">4-4-2</button>
+        <button class="chip" data-val="3-5-2">3-5-2</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Kesulitan AI:</div>
+      <div class="chips" id="diffChips">
+        <button class="chip" data-val="0.6">Easy</button>
+        <button class="chip active" data-val="0.78">Normal</button>
+        <button class="chip" data-val="0.9">Hard</button>
+        <button class="chip" data-val="1.0">Pro</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Bola Kosmetik:</div>
+      <div class="chips" id="ballChips">
+        <button class="chip active" data-ball="classic">Klasik</button>
+        <button class="chip" data-ball="gold" data-cost="200">Emas (200🪙)</button>
+        <button class="chip" data-ball="neon" data-cost="300">Neon (300🪙)</button>
+      </div>
+      <button class="btn-big" id="btnStart">▶ PLAY NOW (11 vs 11)</button>
+      <button class="btn-sec" id="btnBackHome" onclick="location.href='./index.html'">← Kembali ke Halaman Download &amp; Info</button>
+      <div class="test-ad-strip">
+        <strong>TEST AD SLOT</strong> • Google AdMob Banner (Mode Uji — belum menghasilkan uang sebelum ID produksi aktif)
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / Full Time Overlay -->
+  <div class="overlay hidden" id="endOverlay">
+    <div class="modal">
+      <h1 id="endTitle">PERTANDINGAN SELESAI</h1>
+      <p id="endScoreText">RJW 0 - 0 SOL</p>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val" id="stShots">0</div><div>Tembakan</div></div>
+        <div class="stat-box"><div class="stat-val" id="stPasses">0</div><div>Umpan</div></div>
+        <div class="stat-box"><div class="stat-val" id="stSaves">0</div><div>Penyelamatan</div></div>
+      </div>
+      <button class="btn-big" id="btnResumeOrReplay">LANJUTKAN</button>
+      <button class="btn-sec" id="btnReturnMenu">Kembali ke Menu Utama</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const PITCH_W = 105, PITCH_H = 68, GOAL_W = 11.4;
+  const GOAL_TOP = (PITCH_H - GOAL_W) / 2, GOAL_BOT = (PITCH_H + GOAL_W) / 2;
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // LocalStorage persistence (Rp0 offline storage)
+  const store = {
+    get() {
+      try { return JSON.parse(localStorage.getItem('lsb2027_save') || '{}'); } catch { return {}; }
+    },
+    set(d) {
+      try { localStorage.setItem('lsb2027_save', JSON.stringify(d)); } catch {}
+    }
+  };
+  let save = Object.assign({ coins: 300, matches: 0, balls: ['classic'], activeBall: 'classic' }, store.get());
+  function syncSave() {
+    store.set(save);
+    document.getElementById('menuCoins').textContent = save.coins;
+    document.getElementById('menuMatches').textContent = save.matches;
+  }
+  syncSave();
+
+  // Web Audio API procedural SFX
+  let soundOn = true, audioCtx = null;
+  function tone(freq, dur, type = 'sine', vol = 0.14) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  const FORMATIONS = {
+    '4-3-3': [[0.06,0.5],[0.2,0.17],[0.18,0.39],[0.18,0.61],[0.2,0.83],[0.38,0.28],[0.34,0.5],[0.38,0.72],[0.6,0.18],[0.64,0.5],[0.6,0.82]],
+    '4-4-2': [[0.06,0.5],[0.2,0.16],[0.18,0.38],[0.18,0.62],[0.2,0.84],[0.4,0.16],[0.36,0.39],[0.36,0.61],[0.4,0.84],[0.63,0.36],[0.63,0.64]],
+    '3-5-2': [[0.06,0.5],[0.18,0.26],[0.16,0.5],[0.18,0.74],[0.42,0.12],[0.35,0.36],[0.33,0.5],[0.35,0.64],[0.42,0.88],[0.63,0.37],[0.63,0.63]]
+  };
+
+  let chosenForm = '4-3-3', diffScale = 0.78;
+  let state = 'menu'; // menu, play, goal, paused, end
+  let players = [], ball = {}, confetti = [];
+  let homeScore = 0, awayScore = 0, clockSec = 0, half = 1, homeAttackRight = true;
+  let camX = PITCH_W / 2, camY = PITCH_H / 2, netShakeL = 0, netShakeR = 0;
+  let controlledId = null, ignorePickupId = null, ignorePickupTimer = 0, goalTimer = 0;
+  let stats = { shots: 0, passes: 0, saves: 0 };
+  let moveX = 0, moveY = 0, sprinting = false;
+  let tickCount = 0;
+  const HALF_REAL_SEC = 75;
+
+  function resize() {
+    canvas.width = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
+    canvas.height = window.innerHeight * Math.min(window.devicePixelRatio || 1, 2);
+  }
+  window.addEventListener('resize', resize); resize();
+
+  function anchor(form, slot, isHome) {
+    const [ax, ay] = FORMATIONS[form][slot] || [0.35, 0.5];
+    const atkR = isHome ? homeAttackRight : !homeAttackRight;
+    return [atkR ? ax * PITCH_W : (1 - ax) * PITCH_W, atkR ? ay * PITCH_H : (1 - ay) * PITCH_H];
+  }
+
+  function setupKickoff(homeStart) {
+    players = [];
+    for (let i = 0; i < 11; i++) {
+      const [hx, hy] = anchor(chosenForm, i, true);
+      const [ax, ay] = anchor('4-4-2', i, false);
+      const hClamp = homeAttackRight ? Math.min(hx, PITCH_W * 0.47) : Math.max(hx, PITCH_W * 0.53);
+      const aClamp = !homeAttackRight ? Math.min(ax, PITCH_W * 0.47) : Math.max(ax, PITCH_W * 0.53);
+      players.push({ id: 'h' + i, isHome: true, slot: i, gk: i === 0, num: i + 1, x: i === 0 ? (homeAttackRight ? 3.5 : PITCH_W - 3.5) : hClamp, y: hy, vx: 0, vy: 0, face: homeAttackRight ? 0 : Math.PI, stride: 0, cd: 0, stun: 0 });
+      players.push({ id: 'a' + i, isHome: false, slot: i, gk: i === 0, num: i + 1, x: i === 0 ? (!homeAttackRight ? 3.5 : PITCH_W - 3.5) : aClamp, y: ay, vx: 0, vy: 0, face: !homeAttackRight ? 0 : Math.PI, stride: 0, cd: 0, stun: 0 });
+    }
+    ball = { x: PITCH_W / 2, y: PITCH_H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, lastHome: homeStart };
+    controlledId = 'h9';
+    const st = players.find(p => p.id === (homeStart ? 'h9' : 'a9'));
+    if (st) { st.x = PITCH_W / 2 + (homeStart ? -2 : 2); st.y = PITCH_H / 2; }
+    tone(1400, 0.28, 'sine', 0.12);
+  }
+
+  function showBanner(title, sub) {
+    document.getElementById('bannerTitle').textContent = title;
+    document.getElementById('bannerSub').textContent = sub;
+    document.getElementById('eventBanner').classList.add('show');
+    setTimeout(() => { if (state !== 'goal') document.getElementById('eventBanner').classList.remove('show'); }, 1500);
+  }
+
+  function setComm(t) { document.getElementById('commentary').textContent = t; }
+
+  function startMatch() {
+    homeScore = 0; awayScore = 0; clockSec = 0; half = 1; homeAttackRight = true;
+    stats = { shots: 0, passes: 0, saves: 0 }; confetti = [];
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    setupKickoff(true);
+    state = 'play';
+    setComm('Pertandingan dimulai! Kontrol dengan analog kiri & tombol kanan.');
+    showBanner('KICK OFF', 'RJW vs SOL • ' + chosenForm);
+  }
+
+  function getControlled() { return players.find(p => p.id === controlledId); }
+
+  function findBestMate(passer, through) {
+    const mates = players.filter(p => p.isHome === passer.isHome && p.id !== passer.id && !p.gk);
+    const hasAim = Math.hypot(moveX, moveY) > 0.15;
+    const dxA = hasAim ? moveX / Math.hypot(moveX, moveY) : Math.cos(passer.face);
+    const dyA = hasAim ? moveY / Math.hypot(moveX, moveY) : Math.sin(passer.face);
+    return mates.sort((a, b) => {
+      const da = Math.hypot(a.x - passer.x, a.y - passer.y) || 1;
+      const db = Math.hypot(b.x - passer.x, b.y - passer.y) || 1;
+      const sa = ((a.x - passer.x) * dxA + (a.y - passer.y) * dyA) / da + (through && a.x > passer.x ? 0.35 : 0);
+      const sb = ((b.x - passer.x) * dxA + (b.y - passer.y) * dyA) / db + (through && b.x > passer.x ? 0.35 : 0);
+      return sb - sa;
+    })[0];
+  }
+
+  function doPass(p, through, lob) {
+    const mate = findBestMate(p, through);
+    const atkR = p.isHome ? homeAttackRight : !homeAttackRight;
+    const tx = mate ? mate.x + (through ? (atkR ? 7 : -7) : 0) : p.x + Math.cos(p.face) * 16;
+    const ty = mate ? mate.y : p.y + Math.sin(p.face) * 16;
+    const dx = tx - ball.x, dy = ty - ball.y, d = Math.hypot(dx, dy) || 1;
+    const spd = Math.min(30, Math.max(15, 14 + d * 0.55));
+    ball.owner = null; ball.vx = (dx / d) * spd; ball.vy = (dy / d) * spd;
+    ball.vz = lob ? 10.5 : 0; ball.lastHome = p.isHome;
+    ignorePickupId = p.id; ignorePickupTimer = 0.25;
+    if (p.isHome) { stats.passes++; if (mate) controlledId = mate.id; setComm(lob ? 'Umpan lambung terukur!' : through ? 'Umpan terobosan cantik!' : 'Umpan pendek akurat.'); }
+    tone(lob ? 160 : 210, 0.08, 'triangle', 0.14);
+  }
+
+  function doShoot(p) {
+    const atkR = p.isHome ? homeAttackRight : !homeAttackRight;
+    const gx = atkR ? PITCH_W : 0;
+    const aimY = Math.abs(moveY) > 0.12 && p.isHome ? PITCH_H / 2 + moveY * (GOAL_W * 0.42) : PITCH_H / 2 + (Math.random() - 0.5) * (GOAL_W * 0.72);
+    const dx = gx - ball.x, dy = aimY - ball.y, d = Math.hypot(dx, dy) || 1;
+    const spd = 33 + Math.random() * 6;
+    ball.owner = null; ball.vx = (dx / d) * spd; ball.vy = (dy / d) * spd; ball.vz = 3.8; ball.lastHome = p.isHome;
+    ignorePickupId = p.id; ignorePickupTimer = 0.3;
+    if (p.isHome) { stats.shots++; setComm('TENDANGAN KERAS!'); }
+    tone(110, 0.16, 'sawtooth', 0.18);
+  }
+
+  function doTackle(p) {
+    if (p.cd > 0) return;
+    p.cd = 1.0; p.vx = Math.cos(p.face) * 15; p.vy = Math.sin(p.face) * 15;
+    const victim = players.find(x => x.id === ball.owner && x.isHome !== p.isHome);
+    if (victim && Math.hypot(victim.x - p.x, victim.y - p.y) < 3.4) {
+      ball.owner = p.id; victim.stun = 0.65;
+      if (p.isHome) { controlledId = p.id; setComm('Tekel bersih!'); }
+    }
+    tone(95, 0.12, 'square', 0.1);
+  }
+
+  function doSwitch() {
+    const list = players.filter(p => p.isHome && !p.gk).sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
+    if (list.length) controlledId = (list[0].id === controlledId && list[1]) ? list[1].id : list[0].id;
+  }
+
+  function onGoal(scoringHome, leftNet) {
+    if (scoringHome) homeScore++; else awayScore++;
+    if (leftNet) netShakeL = 1; else netShakeR = 1;
+    state = 'goal'; goalTimer = 2.1;
+    confetti = [];
+    for (let i = 0; i < 40; i++) confetti.push({ x: leftNet ? 4 : PITCH_W - 4, y: PITCH_H / 2, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.8) * 16, col: ['#f6c344','#10d876','#38bdf8','#ff4757'][i % 4], life: 1.8 });
+    showBanner(scoringHome ? 'GOOOOL!!!' : 'GOL LAWAN', `RJW ${homeScore} - ${awayScore} SOL`);
+    setComm(scoringHome ? 'GOOOOL! Bola menggetarkan jala gawang!' : 'Lawan berhasil mencetak gol!');
+    tone(523, 0.25, 'triangle', 0.2); setTimeout(() => tone(659, 0.4, 'triangle', 0.2), 140);
+  }
+
+  function step(dt) {
+    tickCount++;
+    netShakeL = Math.max(0, netShakeL - dt * 1.8);
+    netShakeR = Math.max(0, netShakeR - dt * 1.8);
+    if (ignorePickupTimer > 0) { ignorePickupTimer -= dt; if (ignorePickupTimer <= 0) ignorePickupId = null; }
+    confetti.forEach(c => { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 12 * dt; c.life -= dt; });
+    confetti = confetti.filter(c => c.life > 0);
+
+    if (state === 'goal') {
+      goalTimer -= dt;
+      if (goalTimer <= 0) {
+        document.getElementById('eventBanner').classList.remove('show');
+        setupKickoff(false);
+        state = 'play';
+      }
+      return;
+    }
+    if (state !== 'play') return;
+
+    clockSec += dt;
+    const displayMin = (half === 1 ? 0 : 45) + Math.min(45, Math.floor((clockSec / HALF_REAL_SEC) * 45));
+    document.getElementById('clockText').textContent = displayMin + "'";
+    document.getElementById('scoreText').textContent = `${homeScore} - ${awayScore}`;
+
+    if (clockSec >= HALF_REAL_SEC) {
+      if (half === 1) {
+        half = 2; clockSec = 0; homeAttackRight = false;
+        showBanner('BABAK 2 DIMULAI', 'Tim bertukar sisi lapangan');
+        setupKickoff(false);
+      } else {
+        state = 'end';
+        const reward = homeScore > awayScore ? 150 : 75;
+        save.coins += reward; save.matches++; syncSave();
+        document.getElementById('endTitle').textContent = homeScore > awayScore ? 'MENANG! +' + reward + ' 🪙' : homeScore === awayScore ? 'SERI! +' + reward + ' 🪙' : 'SELESAI! +' + reward + ' 🪙';
+        document.getElementById('endScoreText').textContent = `RJW ${homeScore} - ${awayScore} SOL`;
+        document.getElementById('stShots').textContent = stats.shots;
+        document.getElementById('stPasses').textContent = stats.passes;
+        document.getElementById('stSaves').textContent = stats.saves;
+        document.getElementById('btnResumeOrReplay').textContent = 'MAIN LAGI';
+        document.getElementById('endOverlay').classList.remove('hidden');
+        tone(1200, 0.5, 'sine', 0.14);
+        return;
+      }
+    }
+
+    // Update players
+    players.forEach(p => {
+      if (p.cd > 0) p.cd -= dt;
+      if (p.stun > 0) { p.stun -= dt; p.vx *= 0.85; p.vy *= 0.85; return; }
+      const hasBall = ball.owner === p.id;
+      const atkR = p.isHome ? homeAttackRight : !homeAttackRight;
+
+      if (p.gk) {
+        const gx = atkR ? 3.2 : PITCH_W - 3.2;
+        const ty = Math.max(GOAL_TOP + 0.5, Math.min(GOAL_BOT - 0.5, ball.y));
+        p.vy += (ty - p.y) * dt * 6;
+        p.vx += (gx - p.x) * dt * 5;
+        p.y = Math.max(GOAL_TOP - 1, Math.min(GOAL_BOT + 1, p.y));
+        if (ball.owner === p.id) { doPass(p, false, true); }
+        else if (!ball.owner && Math.hypot(ball.x - p.x, ball.y - p.y) < 2.2 && ball.z < 2.4 && ignorePickupId !== p.id) {
+          ball.owner = p.id; stats.saves++; setComm('Penyelamatan gemilang dari kiper!'); tone(480, 0.16, 'sine', 0.14);
+        }
+      } else if (p.id === controlledId) {
+        const mag = Math.hypot(moveX, moveY);
+        const maxS = (sprinting ? 13.8 : 10.2) * (hasBall ? 0.92 : 1.0);
+        if (mag > 0.08) {
+          p.vx += ((moveX / mag) * maxS * Math.min(1, mag) - p.vx) * Math.min(1, dt * 12);
+          p.vy += ((moveY / mag) * maxS * Math.min(1, mag) - p.vy) * Math.min(1, dt * 12);
+        } else { p.vx *= 0.8; p.vy *= 0.8; }
+      } else {
+        const spd = 9.0 * (p.isHome ? 0.95 : diffScale);
+        if (hasBall) {
+          const gx = atkR ? PITCH_W : 0;
+          const distG = Math.hypot(gx - p.x, PITCH_H / 2 - p.y);
+          if (distG < 22 && Math.random() < 0.06) doShoot(p);
+          else if (Math.random() < 0.025) doPass(p, Math.random() < 0.3, false);
+          else {
+            const dx = gx - p.x, dy = PITCH_H / 2 - p.y, d = Math.hypot(dx, dy) || 1;
+            p.vx += ((dx / d) * spd - p.vx) * dt * 5;
+            p.vy += ((dy / d) * spd - p.vy) * dt * 5;
+          }
+        } else {
+          const closest = players.filter(x => x.isHome === p.isHome && !x.gk).sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y))[0];
+          const teamOwns = players.find(x => x.id === ball.owner)?.isHome === p.isHome;
+          if (!teamOwns && closest && closest.id === p.id) {
+            const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy) || 1;
+            p.vx += ((dx / d) * spd * 1.05 - p.vx) * dt * 6;
+            p.vy += ((dy / d) * spd * 1.05 - p.vy) * dt * 6;
+            if (d < 2.6 && Math.random() < 0.04 * diffScale && ball.owner) doTackle(p);
+          } else {
+            let [tx, ty] = anchor(p.isHome ? chosenForm : '4-4-2', p.slot, p.isHome);
+            tx = Math.max(6, Math.min(PITCH_W - 6, tx + (ball.x - PITCH_W / 2) * 0.42));
+            ty = Math.max(5, Math.min(PITCH_H - 5, ty + (ball.y - PITCH_H / 2) * 0.25));
+            const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+            const s = Math.min(spd * 0.85, d * 1.4);
+            p.vx += ((dx / d) * s - p.vx) * dt * 4;
+            p.vy += ((dy / d) * s - p.vy) * dt * 4;
+          }
+        }
+      }
+      p.x = Math.max(1.2, Math.min(PITCH_W - 1.2, p.x + p.vx * dt));
+      p.y = Math.max(1.2, Math.min(PITCH_H - 1.2, p.y + p.vy * dt));
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 0.5) { p.stride += dt * sp * 1.4; p.face = Math.atan2(p.vy, p.vx); }
+    });
+
+    // Update ball
+    const owner = players.find(p => p.id === ball.owner);
+    if (owner) {
+      ball.x = owner.x + Math.cos(owner.face) * 1.6;
+      ball.y = owner.y + Math.sin(owner.face) * 1.6;
+      ball.z = 0; ball.lastHome = owner.isHome;
+      if (owner.isHome && !owner.gk) controlledId = owner.id;
+    } else {
+      if (ball.z > 0 || ball.vz > 0) {
+        ball.vz -= 21 * dt; ball.z += ball.vz * dt;
+        if (ball.z <= 0) { ball.z = 0; ball.vz = Math.abs(ball.vz) > 2 ? -ball.vz * 0.45 : 0; }
+      } else { ball.vx *= (1 - 1.5 * dt); ball.vy *= (1 - 1.5 * dt); }
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+
+      if (ball.y > GOAL_TOP && ball.y < GOAL_BOT && ball.z < 3.5) {
+        if (ball.x < 0) return onGoal(!homeAttackRight, true);
+        if (ball.x > PITCH_W) return onGoal(homeAttackRight, false);
+      }
+      if (ball.y < 0.5) { ball.y = 0.6; ball.vy = Math.abs(ball.vy) * 0.6 + 2; }
+      if (ball.y > PITCH_H - 0.5) { ball.y = PITCH_H - 0.6; ball.vy = -Math.abs(ball.vy) * 0.6 - 2; }
+      if (ball.x < 0.5) { ball.x = 1.4; ball.vx = Math.abs(ball.vx) * 0.5 + 4; }
+      if (ball.x > PITCH_W - 0.5) { ball.x = PITCH_W - 1.4; ball.vx = -Math.abs(ball.vx) * 0.5 - 4; }
+
+      if (ball.z < 1.6) {
+        const pick = players.find(p => !p.gk && p.stun <= 0 && p.id !== ignorePickupId && Math.hypot(p.x - ball.x, p.y - ball.y) < 1.8);
+        if (pick) { ball.owner = pick.id; if (pick.isHome) controlledId = pick.id; }
+      }
+    }
+
+    camX += (Math.max(20, Math.min(PITCH_W - 20, ball.x)) - camX) * Math.min(1, dt * 4.5);
+    camY += (Math.max(15, Math.min(PITCH_H - 15, ball.y)) - camY) * Math.min(1, dt * 4.5);
+  }
+
+  function render() {
+    const w = canvas.width, h = canvas.height;
+    const scale = Math.max(h / (PITCH_H + 16), w / 68);
+    ctx.fillStyle = '#071120'; ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w / 2 - camX * scale, h / 2 - camY * scale);
+    ctx.scale(scale, scale);
+
+    // Stands + animated crowd
+    ctx.fillStyle = '#142033'; ctx.fillRect(-14, -14, PITCH_W + 28, PITCH_H + 28);
+    for (let row = 0; row < 3; row++) {
+      for (let x = -4; x < PITCH_W + 4; x += 2.6) {
+        const b = Math.sin(tickCount * 0.1 + x) * (state === 'goal' ? 0.65 : 0.18);
+        ctx.fillStyle = (Math.floor(x) + row) % 2 === 0 ? '#e63946' : '#f6c344';
+        ctx.beginPath(); ctx.arc(x, -6.5 - row * 2.3 + b, 0.65, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, PITCH_H + 6.5 + row * 2.3 - b, 0.65, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // HD mowed pitch stripes
+    const sw = PITCH_W / 14;
+    for (let i = 0; i < 14; i++) { ctx.fillStyle = i % 2 === 0 ? '#1f8f45' : '#197a39'; ctx.fillRect(i * sw, 0, sw + 0.05, PITCH_H); }
+
+    // Lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 0.28;
+    ctx.strokeRect(0, 0, PITCH_W, PITCH_H);
+    ctx.beginPath(); ctx.moveTo(PITCH_W / 2, 0); ctx.lineTo(PITCH_W / 2, PITCH_H); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PITCH_W / 2, PITCH_H / 2, 9.15, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeRect(0, (PITCH_H - 40.3) / 2, 16.5, 40.3);
+    ctx.strokeRect(PITCH_W - 16.5, (PITCH_H - 40.3) / 2, 16.5, 40.3);
+
+    // Goals with net shake
+    const sl = Math.sin(tickCount * 0.9) * netShakeL * 0.7;
+    const sr = Math.sin(tickCount * 0.9) * netShakeR * 0.7;
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(-3.2 + sl, GOAL_TOP, 3.2, GOAL_W); ctx.strokeRect(-3.2 + sl, GOAL_TOP, 3.2, GOAL_W);
+    ctx.fillRect(PITCH_W, GOAL_TOP, 3.2 + sr, GOAL_W); ctx.strokeRect(PITCH_W, GOAL_TOP, 3.2 + sr, GOAL_W);
+
+    // Players
+    players.forEach(p => {
+      if (p.id === controlledId) {
+        ctx.strokeStyle = '#ffd96a'; ctx.lineWidth = 0.24;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.95, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 0.5, 1.0, 0.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.face);
+      ctx.fillStyle = p.gk ? (p.isHome ? '#10b981' : '#f59e0b') : (p.isHome ? '#d92638' : '#f8fafc');
+      ctx.beginPath(); ctx.ellipse(0, 0, 0.9, 1.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 0.14; ctx.stroke();
+      ctx.fillStyle = '#e0ac69'; ctx.beginPath(); ctx.arc(0.3, 0, 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Ball (cosmetic support!)
+    const bCol = save.activeBall === 'gold' ? '#f6c344' : save.activeBall === 'neon' ? '#38bdf8' : '#ffffff';
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(ball.x, ball.y + 0.3, 0.55, 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = bCol; ctx.beginPath(); ctx.arc(ball.x, ball.y - ball.z * 0.6, 0.58 + ball.z * 0.04, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.12; ctx.stroke();
+
+    // Confetti
+    confetti.forEach(c => { ctx.fillStyle = c.col; ctx.fillRect(c.x, c.y, 0.7, 0.45); });
+    ctx.restore();
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    step(dt); render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Controls wiring
+  const joy = document.getElementById('joystick'), knob = document.getElementById('stickKnob');
+  let joyId = null;
+  function updateJoy(cx, cy) {
+    const r = joy.getBoundingClientRect();
+    const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    const max = r.width * 0.36, d = Math.hypot(dx, dy) || 1, c = Math.min(max, d);
+    moveX = (dx / d) * (c / max); moveY = (dy / d) * (c / max);
+    knob.style.transform = `translate(${moveX * max}px, ${moveY * max}px)`;
+  }
+  joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+  function endJoy() { joyId = null; moveX = 0; moveY = 0; knob.style.transform = 'translate(0,0)'; }
+  joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
+
+  document.getElementById('btnPass').addEventListener('pointerdown', e => { e.preventDefault(); const p = getControlled(); if (p && ball.owner === p.id) doPass(p, false, false); else doSwitch(); });
+  document.getElementById('btnThru').addEventListener('pointerdown', e => { e.preventDefault(); const p = getControlled(); if (p && ball.owner === p.id) doPass(p, true, false); else doSwitch(); });
+  document.getElementById('btnLob').addEventListener('pointerdown', e => { e.preventDefault(); const p = getControlled(); if (p && ball.owner === p.id) doPass(p, false, true); else if (p) doTackle(p); });
+  document.getElementById('btnShoot').addEventListener('pointerdown', e => { e.preventDefault(); const p = getControlled(); if (p && ball.owner === p.id) doShoot(p); else if (p) doTackle(p); });
+  document.getElementById('btnTackle').addEventListener('pointerdown', e => { e.preventDefault(); const p = getControlled(); if (p) doTackle(p); });
+  document.getElementById('btnSwitch').addEventListener('pointerdown', e => { e.preventDefault(); doSwitch(); });
+  const btnSprint = document.getElementById('btnSprint');
+  btnSprint.addEventListener('pointerdown', e => { e.preventDefault(); sprinting = true; btnSprint.classList.add('active'); });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => btnSprint.addEventListener(ev, () => { sprinting = false; btnSprint.classList.remove('active'); }));
+
+  // Keyboard support for desktop testing
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    const p = getControlled();
+    if (e.key === ' ' && p) { ball.owner === p.id ? doShoot(p) : doTackle(p); }
+    if (e.key.toLowerCase() === 'z' && p) { ball.owner === p.id ? doPass(p, false, false) : doSwitch(); }
+    if (e.key.toLowerCase() === 'x' && p) { ball.owner === p.id ? doPass(p, true, false) : doSwitch(); }
+    moveX = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
+    moveY = (keys['arrowdown'] || keys['s'] ? 1 : 0) - (keys['arrowup'] || keys['w'] ? 1 : 0);
+    sprinting = !!keys['shift'];
+  });
+  window.addEventListener('keyup', e => {
+    keys[e.key.toLowerCase()] = false;
+    moveX = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
+    moveY = (keys['arrowdown'] || keys['s'] ? 1 : 0) - (keys['arrowup'] || keys['w'] ? 1 : 0);
+    sprinting = !!keys['shift'];
+  });
+
+  // UI Chip & button handlers
+  document.querySelectorAll('#formChips .chip').forEach(b => b.onclick = () => { document.querySelectorAll('#formChips .chip').forEach(x => x.classList.remove('active')); b.classList.add('active'); chosenForm = b.dataset.val; });
+  document.querySelectorAll('#diffChips .chip').forEach(b => b.onclick = () => { document.querySelectorAll('#diffChips .chip').forEach(x => x.classList.remove('active')); b.classList.add('active'); diffScale = parseFloat(b.dataset.val); });
+  document.querySelectorAll('#ballChips .chip').forEach(b => b.onclick = () => {
+    const id = b.dataset.ball, cost = parseInt(b.dataset.cost || '0', 10);
+    if (!save.balls.includes(id)) {
+      if (save.coins < cost) return alert('Koin belum cukup! Mainkan laga untuk mendapat koin gratis.');
+      save.coins -= cost; save.balls.push(id);
+    }
+    save.activeBall = id; syncSave();
+    document.querySelectorAll('#ballChips .chip').forEach(x => x.classList.remove('active')); b.classList.add('active');
+  });
+  document.getElementById('btnStart').onclick = startMatch;
+  document.getElementById('btnSound').onclick = e => { soundOn = !soundOn; e.target.textContent = soundOn ? '🔊' : '🔇'; };
+  document.getElementById('btnPause').onclick = () => {
+    if (state === 'play') {
+      state = 'paused';
+      document.getElementById('endTitle').textContent = 'JEDA';
+      document.getElementById('endScoreText').textContent = `RJW ${homeScore} - ${awayScore} SOL`;
+      document.getElementById('stShots').textContent = stats.shots;
+      document.getElementById('stPasses').textContent = stats.passes;
+      document.getElementById('stSaves').textContent = stats.saves;
+      document.getElementById('btnResumeOrReplay').textContent = 'LANJUTKAN';
+      document.getElementById('endOverlay').classList.remove('hidden');
+    }
+  };
+  document.getElementById('btnResumeOrReplay').onclick = () => {
+    if (state === 'paused') { state = 'play'; document.getElementById('endOverlay').classList.add('hidden'); }
+    else startMatch();
+  };
+  document.getElementById('btnReturnMenu').onclick = () => {
+    state = 'menu';
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('menuOverlay').classList.remove('hidden');
+  };
+})();
+</script>
+</body>
+</html>

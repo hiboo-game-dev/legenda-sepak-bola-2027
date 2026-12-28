@@ -1,0 +1,6 @@
+{
+  "name": "Legenda Sepak Bola 2027",
+  "description": "Game sepak bola Android 11 vs 11 offline orisinal lengkap dengan kontrol responsif, AI taktis, Mode Karier, Turnamen, Adu Penalti, Latihan, Toko Kosmetik, dan persiapan rilis Google Play.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
